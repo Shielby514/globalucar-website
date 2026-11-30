@@ -238,11 +238,18 @@ def load_posts():
     return out
 
 
-def pick_related_articles(self_slug, posts):
-    """挑同簇相关文章：词重叠打分 + 同分类加权，同一分类最多 2 条保证多样性。"""
+def pick_related_articles(self_slug, posts, page_title=''):
+    """挑同簇相关文章：词重叠打分 + 同分类加权，同一分类最多 2 条保证多样性。
+
+    磁盘上有但 blog-posts.json 里还没有的孤儿页（发布器已出页、元数据还没并入），
+    用页面自身的标题兜底建身份，照样能挂上互链。
+    """
     me = next((p for p in posts if p['slug'] == self_slug), None)
-    if not me:
-        return []
+    if me is None:
+        if not page_title:
+            return []
+        me = {'slug': self_slug, 'title': page_title, 'category': '',
+              'tokens': _tok(page_title)}
     scored = []
     for p in posts:
         if p['slug'] == self_slug:
@@ -329,7 +336,11 @@ def main():
         # --- 2) Related Articles 互链模块（独立哨兵，可与零件模块并存） ---
         if not args.no_related and REL_SENTINEL not in s:
             slug = os.path.splitext(os.path.basename(f))[0]
-            rel = pick_related_articles(slug, posts)
+            page_title = ''
+            mh = re.search(r'<h1[^>]*>(.*?)</h1>', s, re.S | re.I)
+            if mh:
+                page_title = re.sub(r'\s+', ' ', re.sub(r'<[^>]+>', ' ', mh.group(1))).strip()
+            rel = pick_related_articles(slug, posts, page_title)
             rblock = build_related_block(rel)
             if rblock:
                 pb = re.search(r'<section class="bp-parts-block".*?</section>', new_body, re.S)
