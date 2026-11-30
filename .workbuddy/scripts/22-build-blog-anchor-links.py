@@ -3,33 +3,33 @@
 """
 22-build-blog-anchor-links.py
 =============================
-博客文内锚文本打通：把 155 篇博客正文里的零件关键词链接到对应产品页 / 分类页。
+博客文内锚文本打通 + 文章间互链：把博客正文里的零件关键词链接到对应产品页 / 分类页，
+并在文末挂 "Related Articles" 模块，把文章互相关联起来。
 
 做法：
   1) 行内锚：正文首次出现的零件词（oil cooler / brake pad / tie rod ...）→ 包成
      <a href="/parts/<slug>.html">，每篇最多 3 个，避免堆砌。
   2) 文末模块：每篇加一个 "Parts mentioned in this guide" 区块，
      列出 4-6 个最相关产品 + 1 个分类页入口，把博客流量导向产品页。
+  3) Related Articles：每篇挂 4 篇同簇相关文章。**候选按 IDF 加权 + 全局配额分配**，
+     避免热门文章被几十个页面反复指向（兄弟站点 kingmay 做到 28/28 篇每篇 4 条）。
 
 安全约束：
   · 只在 <article> 正文里改，不动导航/页脚/已有链接
   · 已有 <a>...</a> 区间整体跳过（不会嵌套链接）
   · 注入后打哨兵注释，重复运行不重复注入（幂等）
 
-用法：python 22-build-blog-anchor-links.py [--dry-run] [--limit N]
-
-  3) 文末 "Related Articles" 模块：每篇列出同簇相关文章（真实 slug，不猜 URL），
-     锚文本用对方文章标题。兄弟站点 kingmay 做到 28/28 篇每篇 4 条，
-     我们原来只有 16/157 篇有，而且每篇只有 1~3 条。
+用法：python 22-build-blog-anchor-links.py [--dry-run] [--limit N] [--rebuild-related]
 """
 import argparse
 import glob
 import html
 import json
+import math
 import os
 import re
 import sys
-from collections import defaultdict
+from collections import Counter, defaultdict
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.stdout.reconfigure(encoding='utf-8')
@@ -44,12 +44,8 @@ MAX_INLINE = 3
 MAX_BLOCK = 6
 MAX_RELATED = 4
 MAX_RELATED_PER_CAT = 2
-
-# 文章间互链用的停用词（与评分卡/改写脚本同一份口径）
-STOP = set(
-    'a an the of for to in on and or with from by at as is are be it its your you yours '
-    'how what why when can do does vs about into that this these those their them they '
-    'his her'.split())
+# 单篇文章最多被多少个页面指向 —— 防止「一个热门页被 50 个页面指向」
+MAX_PAGES_PER_TARGET = 10
 
 # 允许做行内锚的词（单词需有区分度；多词组合需完整出现）
 SINGLE_OK = {'alternator', 'radiator', 'thermostat', 'condenser', 'evaporator',
@@ -106,10 +102,10 @@ def build_keyword_map(products, type_pages):
             sub = (p.get('sub_category') or '').lower()
             if alias in sub or sub in alias:
                 cand = (10 + len(alias) + (3 if p.get('source') == 'existing' else 0), p)
-                if best is None or cand[0] > best[0]:
+                if not best or cand[0] > best[0]:
                     best = cand
         if best:
-            offer(alias, best[1]['slug'], alias, best[0])
+            offer(alias, best[1]['slug'], best[1].get('sub_category') or alias, best[0])
     # 3) 分类 hub 页（泛类型）作为兜底锚点
     for tp in type_pages:
         sub = (tp.get('sub_category') or '').strip()
@@ -207,6 +203,21 @@ def build_block(related):
     </section>""" % items)
 
 
+# --------------------------------------------------------------------------
+# Related Articles
+# --------------------------------------------------------------------------
+# 文章间互链用的停用词（与评分卡/改写脚本同一份口径）
+STOP = set(
+    'a an the of for to in on and or with from by at as is are be it its your you yours '
+    'how what why when can do does vs about into that this these those their them they '
+    'his her'.split())
+
+# 全站通用词：出现得太多，不能用来判断「相关」
+GENERIC = {'china', 'chinese', 'wholesale', 'guide', 'sourcing', 'source', 'parts',
+           'part', 'auto', 'oem', 'aftermarket', 'system', 'kit', 'complete', 'quality',
+           'price', 'pricing', 'supplier', 'suppliers', 'export', 'import', 'market'}
+
+
 def _tok(x):
     """把 title / keywords / tags 压成内容词集合。"""
     if isinstance(x, (list, tuple)):
@@ -238,48 +249,114 @@ def load_posts():
     return out
 
 
-def pick_related_articles(self_slug, posts, page_title=''):
-    """挑同簇相关文章：词重叠打分 + 同分类加权，同一分类最多 2 条保证多样性。
+def build_idf(posts):
+    """IDF：越是全站都有的词，越没有区分度。
 
-    磁盘上有但 blog-posts.json 里还没有的孤儿页（发布器已出页、元数据还没并入），
-    用页面自身的标题兜底建身份，照样能挂上互链。
+    没有这一层时，"hyundai kia parts wholesale china" 这类泛词会把
+    几乎所有页面的相似度都拉高，最后 50 多个页面全指向同一篇热门文。
     """
-    me = next((p for p in posts if p['slug'] == self_slug), None)
-    if me is None:
-        if not page_title:
-            return []
-        me = {'slug': self_slug, 'title': page_title, 'category': '',
-              'tokens': _tok(page_title)}
-    scored = []
+    df = Counter()
     for p in posts:
-        if p['slug'] == self_slug:
+        for t in p['tokens']:
+            df[t] += 1
+    n = max(2, len(posts))
+
+    def idf(t):
+        return math.log(n / float(df.get(t, 1)))
+
+    return df, idf
+
+
+def assign_related(pages, posts, df, idf):
+    """全局分配：每个页面 4 篇目标，且任何一篇被指向的页面数不超过 MAX_PAGES_PER_TARGET。
+
+    返回 {slug: [目标 slug, ...]}
+    """
+    # 候选打分：IDF 加权的词重叠 + 少量同分类加成
+    cand = {}
+    for page in pages:
+        me = page['tokens']
+        scored = []
+        for p in posts:
+            if p['slug'] == page['slug']:
+                continue
+            if not os.path.isfile(os.path.join(BLOG_DIR, p['slug'] + '.html')):
+                continue
+            shared = me & p['tokens']
+            if not shared:
+                continue
+            s = sum(idf(t) for t in shared)
+            s -= 0.9 * sum(1 for t in shared if t in GENERIC)
+            if p['category'] and p['category'] == page['category']:
+                s += 0.6
+            if s <= 0:
+                continue
+            scored.append((s, p))
+        scored.sort(key=lambda x: (-x[0], x[1]['slug']))
+        cand[page['slug']] = scored
+
+    # 贪心分配：高分优先，兼顾每个目标的曝光配额与分类多样性
+    used_pages = Counter()
+    per_cat = defaultdict(lambda: defaultdict(int))
+    chosen = defaultdict(list)
+    triples = []
+    for slug, lst in cand.items():
+        for i, (s, p) in enumerate(lst):
+            triples.append((s, -i, slug, p))
+    triples.sort(key=lambda x: (-x[0], -x[1], x[2]))
+    for _s, _i, slug, p in triples:
+        if len(chosen[slug]) >= MAX_RELATED:
             continue
-        if not os.path.isfile(os.path.join(BLOG_DIR, p['slug'] + '.html')):
+        if used_pages[p['slug']] >= MAX_PAGES_PER_TARGET:
             continue
-        s = len(me['tokens'] & p['tokens'])
-        if p['category'] and p['category'] == me['category']:
-            s += 2
-        if s <= 0:
+        if per_cat[slug][p['category']] >= MAX_RELATED_PER_CAT:
             continue
-        scored.append((s, p))
-    scored.sort(key=lambda x: (-x[0], x[1]['title']))
-    out, per_cat = [], defaultdict(int)
-    for _s, p in scored:
-        if len(out) >= MAX_RELATED:
+        if p['slug'] in chosen[slug]:
+            continue
+        chosen[slug].append(p['slug'])
+        used_pages[p['slug']] += 1
+        per_cat[slug][p['category']] += 1
+
+    # 第二轮：放宽配额补齐没拿够的页面（宁可多指向几篇，也不留空页）
+    for slug, lst in cand.items():
+        for _s, p in lst:
+            if len(chosen[slug]) >= MAX_RELATED:
+                break
+            if p['slug'] in chosen[slug]:
+                continue
+            if used_pages[p['slug']] >= MAX_PAGES_PER_TARGET * 3:
+                continue
+            if per_cat[slug][p['category']] >= MAX_RELATED_PER_CAT + 2:
+                continue
+            chosen[slug].append(p['slug'])
+            used_pages[p['slug']] += 1
+            per_cat[slug][p['category']] += 1
+
+    # 第三轮：兜底——一个候选都没有的页面，用「哪怕只共享一个泛词」也给它挂上，
+    # 保证每页都有互链（兄弟站点 kingmay 是 28/28 全覆盖）
+    for slug, lst in cand.items():
+        if chosen[slug]:
+            continue
+        for p in posts:
+            if p['slug'] == slug:
+                continue
+            if not os.path.isfile(os.path.join(BLOG_DIR, p['slug'] + '.html')):
+                continue
+            if used_pages[p['slug']] >= MAX_PAGES_PER_TARGET * 4:
+                continue
+            chosen[slug].append(p['slug'])
+            used_pages[p['slug']] += 1
             break
-        if per_cat[p['category']] >= MAX_RELATED_PER_CAT:
-            continue
-        per_cat[p['category']] += 1
-        out.append(p)
-    return out
+    return chosen
 
 
-def build_related_block(related):
-    if not related:
+def build_related_block(related_slugs, post_by_slug):
+    if not related_slugs:
         return ''
     items = ''.join(
-        '<li><a href="/blog/%s.html">%s</a></li>' % (esc(p['slug']), esc(p['title'][:110]))
-        for p in related)
+        '<li><a href="/blog/%s.html">%s</a></li>'
+        % (esc(s), esc((post_by_slug.get(s) or {}).get('title', s)[:110]))
+        for s in related_slugs)
     return ("""
     <section class="blog-related" style="margin:28px 0 8px;padding:18px 20px;border:1px solid #e2e8f0;border-radius:12px;background:#f8fafc;">
       %s
@@ -290,11 +367,16 @@ def build_related_block(related):
     </section>""" % (REL_SENTINEL, items))
 
 
+REL_SECTION_RE = re.compile(r'\s*<section class="blog-related".*?</section>', re.S)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--dry-run', action='store_true')
     ap.add_argument('--limit', type=int, default=0)
     ap.add_argument('--no-related', action='store_true', help='skip the Related Articles block')
+    ap.add_argument('--rebuild-related', action='store_true',
+                    help='strip existing Related Articles blocks and re-inject with fresh scoring')
     args = ap.parse_args()
 
     products, type_pages = load_catalog()
@@ -304,44 +386,78 @@ def main():
         products_by_slug.setdefault(tp['slug'], tp)
     print('关键词表：%d 个（可做行内锚）' % len(kw))
 
+    posts = load_posts()
+    post_by_slug = {p['slug']: p for p in posts}
+    df, idf = build_idf(posts)
+    print('文章库：%d 篇（Related Articles 互链用）' % len(posts))
+
     files = sorted(glob.glob(os.path.join(BLOG_DIR, '*.html')))
     if args.limit:
         files = files[:args.limit]
-    posts = load_posts()
-    print('文章库：%d 篇（Related Articles 互链用）' % len(posts))
-    n_inj = n_skip = n_inline = n_block = n_rel = 0
+
+    # --- 读全部页面 ---
+    docs = []
     for f in files:
         s = open(f, encoding='utf-8', errors='ignore').read()
         m = re.search(r'(<article[^>]*>)(.*?)(</article>)', s, re.S)
         if not m:
-            n_skip += 1
             continue
-        body = m.group(2)
+        slug = os.path.splitext(os.path.basename(f))[0]
+        page_title = ''
+        mh = re.search(r'<h1[^>]*>(.*?)</h1>', s, re.S | re.I)
+        if mh:
+            page_title = re.sub(r'\s+', ' ', re.sub(r'<[^>]+>', ' ', mh.group(1))).strip()
+        known = post_by_slug.get(slug)
+        tokens = known['tokens'] if known else _tok(page_title)
+        docs.append({'file': f, 'slug': slug, 'src': s, 'm': m, 'body': m.group(2),
+                      'tokens': tokens, 'known': known is not None,
+                      'category': known['category'] if known else ''})
+    print('页面：%d 篇（可注入 %d 篇）' % (len(files), len(docs)))
+
+    # --- Related Articles 全局分配 ---
+    chosen = {}
+    if not args.no_related:
+        chosen = assign_related(docs, posts, df, idf)
+        if chosen:
+            tg = Counter()
+            for lst in chosen.values():
+                tg.update(lst)
+            print('Related Articles：%d 个不同目标，最多的一篇被 %d 个页面指向'
+                  % (len(tg), tg.most_common(1)[0][1] if tg else 0))
+
+    n_inj = n_skip = n_inline = n_block = n_rel = n_strip = 0
+    for d in docs:
+        s = d['src']
+        body = d['body']
         new_body = body
         hits = 0
         block = ''
         changed = False
+
+        # --- 0) 需要重建时，先剥掉旧的 Related Articles 块 ---
+        if args.rebuild_related and REL_SENTINEL in s:
+            new_body = REL_SECTION_RE.sub('', new_body)
+            n_strip += 1
+            changed = True
 
         # --- 1) 行内锚 + 文末零件模块（老逻辑，哨兵保护，幂等） ---
         if SENTINEL not in s:
             low = body.lower()
             related = pick_related(low, kw, products_by_slug)
             used = set()
-            new_body, hits = inject_inline(body, kw, used)
+            # 注意：输入必须是 new_body 而不是 body —— 否则会把上面剥掉的旧互链块又带回来
+            new_body, hits = inject_inline(new_body, kw, used)
             block = build_block(related)
             if block:
                 new_body = new_body + block
-            changed = new_body != body
+            changed = True
 
-        # --- 2) Related Articles 互链模块（独立哨兵，可与零件模块并存） ---
-        if not args.no_related and REL_SENTINEL not in s:
-            slug = os.path.splitext(os.path.basename(f))[0]
-            page_title = ''
-            mh = re.search(r'<h1[^>]*>(.*?)</h1>', s, re.S | re.I)
-            if mh:
-                page_title = re.sub(r'\s+', ' ', re.sub(r'<[^>]+>', ' ', mh.group(1))).strip()
-            rel = pick_related_articles(slug, posts, page_title)
-            rblock = build_related_block(rel)
+        # --- 2) Related Articles 互链模块 ---
+        if not args.no_related and REL_SENTINEL not in new_body:
+            targets = chosen.get(d['slug']) or []
+            if not targets:
+                print("  [warn] 无互链目标: %s" % d['slug'])
+            rblock = build_related_block(targets, post_by_slug)
             if rblock:
                 pb = re.search(r'<section class="bp-parts-block".*?</section>', new_body, re.S)
                 if pb:
@@ -354,16 +470,17 @@ def main():
         if not changed:
             n_skip += 1
             continue
+        m = d['m']
         s = s[:m.start()] + m.group(1) + new_body + m.group(3) + s[m.end():]
         if block and SENTINEL not in s:
             s = s.replace('<article>', '<article>\n' + SENTINEL, 1)
         if not args.dry_run:
-            open(f, 'w', encoding='utf-8').write(s)
+            open(d['file'], 'w', encoding='utf-8').write(s)
         n_inj += 1
         n_inline += hits
         n_block += 1 if block else 0
-    print('处理：注入 %d 篇 / 跳过 %d 篇；行内锚 %d 个；文末模块 %d 个；Related Articles %d 个'
-          % (n_inj, n_skip, n_inline, n_block, n_rel))
+    print('处理：注入 %d 篇 / 跳过 %d 篇；行内锚 %d 个；文末模块 %d 个；Related Articles %d 个；剥除旧块 %d 个'
+          % (n_inj, n_skip, n_inline, n_block, n_rel, n_strip))
     if args.dry_run:
         print('[dry-run] 未写盘')
 
