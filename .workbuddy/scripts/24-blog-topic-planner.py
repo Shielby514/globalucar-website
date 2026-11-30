@@ -572,7 +572,7 @@ def main():
             "products": len(prods), "oe": len(oes), "link_oe": link_oe,
             "cov_sub": cov_title_sub, "cov_sib": cov_title_sib,
             "cov_brand": cov_title_brand, "cov_body": cov_body,
-            "demand": dem, "article_type": atype, "score": round(score, 1),
+            "demand": round(dem, 1), "article_type": atype, "score": round(score, 1),
         })
     ranked.sort(key=lambda x: (-x["score"], x["family"], x["system"], x["subcat"]))
 
