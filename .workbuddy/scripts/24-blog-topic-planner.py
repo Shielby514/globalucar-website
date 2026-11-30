@@ -37,7 +37,7 @@ import json
 import os
 import re
 import sys
-from collections import defaultdict
+from collections import Counter, defaultdict
 
 BASE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 DATA = os.path.join(BASE, ".workbuddy", "data")
@@ -215,6 +215,37 @@ def subcat_phrases(subcat):
     return res
 
 
+# 子品类的定位/系统前缀（用于归并「话题族」）
+_FAMILY_PREFIXES = ("front ", "rear ", "left ", "right ", "inner ", "outer ",
+                     "upper ", "lower ", "engine ", "transmission ")
+
+
+def subcat_family(subcat):
+    """子品类的「话题族」——同一轮里去重用的键。
+
+    同一话题族的不同定位词归成一族：
+      Engine Oil Cooler / Oil Cooler / Transmission Oil Cooler → oil cooler
+      Front Brake Pads / Rear Brake Pads                    → brake pad
+      Left Tie Rod End / Inner Tie Rod End Assembly         → tie rod end
+    没有这个归并，选题器会把「Ford 油冷器」和「大众油冷器」排进同一轮，
+    产出两篇同题材文章（实测 top30 里 23 个是油冷器就是这么来的）。
+    """
+    s = str(subcat or "").strip().lower()
+    if not s:
+        return ""
+    changed = True
+    while changed:
+        changed = False
+        for p in _FAMILY_PREFIXES:
+            if s.startswith(p) and len(s) > len(p):
+                s = s[len(p):]
+                changed = True
+    s = re.sub(r"\s+assembl(y|ies)\b", "", s)
+    if s.endswith("s") and not s.endswith("ss"):
+        s = s[:-1]
+    return s.strip()
+
+
 def detect_families(text):
     low = " " + (text or "").lower() + " "
     hits = []
@@ -237,6 +268,19 @@ def detect_systems(text):
             hits.append((sysname, score))
     hits.sort(key=lambda x: (-x[1], x[0]))
     return [s for s, _ in hits]
+
+
+# ── 打分权重（2026-11-30 按 GSC query 实测需求重校）──
+# 供给量封顶：库存多不等于该写
+SUPPLY_PRODUCT_CAP = 12        # 单簇参与打分的产品数上限
+SUPPLY_OE_CAP = 15             # 单簇参与打分的 OE 事实数上限
+# 需求加成：GSC query 维度真实展现
+DEMAND_CAP = 300               # 需求计入上限（展现次数）
+DEMAND_WEIGHT = 1.2            # 每 1 次展现折算的分值
+# 同子品类、不同品牌的兄弟选题：不算真撞题，但也不算空白 → 中等惩罚
+SIBLING_PENALTY = 30
+# 同话题族每轮最多出的篇数（1 = 同一轮不写两篇同话题）
+FAMILY_PER_ROUND = 1
 
 
 # ── 数据装载 ────────────────────────────────────────────
@@ -350,10 +394,57 @@ def load_demand():
     return out
 
 
+def demand_for_cluster(demand, phrases, syskws, fams, fslug):
+    """簇的真实需求信号（GSC query 维度）。
+
+    买家搜的是「零件类型 + 用途」，不是「品牌 + 零件」：
+    实测 90 天 GSC query 里真正的品类意图词长这样——
+      camshaft wholesale(42) / alternator wholesale(19) / subgasket(18)
+    这些词**不带品牌词**。旧口径要求 query 同时含品牌词和系统词才计分，
+    于是 demand 恒为 0，选题退化成纯供给量打分：库存最多的油冷器霸榜，
+    而油冷器的真实需求只有 1 次展现（Starter Motor 29 / Brake Pads 14）。
+
+    现在按信号强度分级：
+      命中子品类短语   → ×1.0   （"starter motor wholesale"）
+      仅命中系统词     → ×0.15  （"alternator supplier"，弱信号）
+      同时命中品牌词   → 再 ×1.4（品牌意图更值钱）
+
+    系统词权重压到 0.15 是关键：系统词命中对同一系统的所有簇都成立，
+    权重太高会把子品类级的真实差异淹掉（实测 Starter Motor 29 次、
+    Ignition Coil 9 次，两者会被拉平）。
+    """
+    dem = 0.0
+    if not demand:
+        return 0.0
+    for q, imp in demand.items():
+        hit_sub = any(p in q for p in phrases) if phrases else False
+        hit_sys = any(k in q for k in syskws)
+        if not (hit_sub or hit_sys):
+            continue
+        w = 1.0 if hit_sub else 0.15
+        if fslug in q or any(k in q for k in fams):
+            w *= 1.4
+        dem += imp * w
+    return dem
+
+
 def find_oe_url(oe, oe_index):
     key = re.sub(r'[^a-z0-9]', '', str(oe).lower())
     slug = oe_index.get(key)
     return '/oe/%s.html' % slug if slug else ''
+
+
+def clean_oe(raw):
+    """OE 号清洗：去前导斜杠与首尾空白。
+
+    产品目录里 1010 个 oem_refs 中有 79 个带前导 "/"（如 "/31339939"）。
+    查链接不受影响（索引会归一化），但原样喂给模型会让正文写出
+    "OE number /31339939" —— 买家一眼看出是脏数据。
+    """
+    s = str(raw or "").strip()
+    while s.startswith('/'):
+        s = s[1:].strip()
+    return s
 
 
 def load_intent_slots():
@@ -445,31 +536,42 @@ def main():
         phrases = subcat_phrases(subcat)
         fams = FAMILY_KEYWORDS.get(fam, [])
         syskws = SYSTEM_KEYWORDS.get(sysn, [])
-        cov_title_sub = 0
-        cov_title_brand = 0
+        cov_title_sub = 0     # 同品牌 + 同子品类 → 真撞题
+        cov_title_sib = 0     # 同子品类、不同品牌 → 兄弟选题（弱撞题）
+        cov_title_brand = 0   # 只提品牌 → 最弱
         for t in post_titles:
-            if phrases and any(p in t for p in phrases):
+            has_sub = bool(phrases) and any(p in t for p in phrases)
+            has_fam = bool(fams) and any(k in t for k in fams)
+            if has_sub and (has_fam or not fams):
                 cov_title_sub += 1
-            elif fams and any(k in t for k in fams):
+            elif has_sub:
+                cov_title_sib += 1
+            elif has_fam:
                 cov_title_brand += 1
         cov_body = 0
         for b in post_bodies:
             if fams and any(k in b for k in fams) and any(k in b for k in syskws):
                 cov_body += 1
-        dem = 0
         fslug = FAMILY_SLUG.get(fam, fam).replace("-", " ")
-        for q, imp in demand.items():
-            if fslug in q or any(k in q for k in fams):
-                if any(k in q for k in syskws) or (phrases and any(p in q for p in phrases)):
-                    dem += imp
+        dem = demand_for_cluster(demand, phrases, syskws, fams, fslug)
         atype = "oem_cross_reference" if link_oe >= 2 else "product_guide"
-        supply = len(prods) * 3 + len(oes)
-        score = (supply + link_oe * 4 + min(dem, 500) * 0.4
-                 - cov_title_sub * 80 - cov_title_brand * 18 - min(cov_body, 10) * 4)
+        # 供给量封顶：库存多 ≠ 该写。没有封顶时，45 个产品的油冷器簇
+        # 单靠 supply=200 就压死所有有真实需求的簇（实测油冷器需求仅 1 次展现）。
+        supply = (min(len(prods), SUPPLY_PRODUCT_CAP) * 3
+                  + min(len(oes), SUPPLY_OE_CAP))
+        demand_bonus = min(dem, DEMAND_CAP) * DEMAND_WEIGHT
+        # 覆盖惩罚必须封顶： Hyundai/Kia 有 52/159 篇标题带品牌词，
+        # 不封顶的话单是品牌惩罚就是 -936，会把主赛道（事实最厚）整片打穿。
+        score = (supply + link_oe * 4 + demand_bonus
+                 - min(cov_title_sub, 2) * 80
+                 - min(cov_title_sib, 4) * SIBLING_PENALTY
+                 - min(cov_title_brand, 5) * 18
+                 - min(cov_body, 10) * 4)
         ranked.append({
             "family": fam, "system": sysn, "subcat": subcat,
             "products": len(prods), "oe": len(oes), "link_oe": link_oe,
-            "cov_sub": cov_title_sub, "cov_brand": cov_title_brand, "cov_body": cov_body,
+            "cov_sub": cov_title_sub, "cov_sib": cov_title_sib,
+            "cov_brand": cov_title_brand, "cov_body": cov_body,
             "demand": dem, "article_type": atype, "score": round(score, 1),
         })
     ranked.sort(key=lambda x: (-x["score"], x["family"], x["system"], x["subcat"]))
@@ -477,10 +579,10 @@ def main():
     print("\n--- ranked clusters ---")
     shown = ranked if args.print_topics else ranked[:30]
     for r in shown:
-        print("  %-20s %-11s %-26s prods=%-4d oe=%-4d linkOE=%-4d covT=%d/%d covB=%-3d type=%-19s score=%s"
+        print("  %-20s %-11s %-26s prods=%-4d oe=%-4d linkOE=%-4d dem=%-6.0f covT=%d/%d covB=%-3d type=%-19s score=%s"
               % (FAMILY_LABEL.get(r["family"], r["family"]), r["system"],
                  r["subcat"][:26], r["products"], r["oe"], r["link_oe"],
-                 r["cov_sub"], r["cov_brand"], r["cov_body"],
+                 r["demand"], r["cov_sub"], r["cov_brand"], r["cov_body"],
                  r["article_type"], r["score"]))
     by_type = defaultdict(int)
     for r in ranked:
@@ -492,17 +594,39 @@ def main():
         return 0
 
     picked, seen = [], set()
+    fam_used = Counter()
 
     def key_of(r):
         return (r["family"], r["system"], r["subcat"])
 
-    # 第一轮：标题零撞题的簇里挑最高分
+    def fam_of(r):
+        return subcat_family(r["subcat"]) or r["subcat"]
+
+    # 第一轮：标题零撞题 + 同话题族不重复，挑最高分
+    # 同话题族去重是「油冷器霸榜」的根治点：没有它，Ford 油冷器和大众油冷器
+    # 会因为库存大而同时排进一轮，产出两篇同题材文章。
     for r in ranked:
         if r["cov_sub"] == 0 and key_of(r) not in seen:
-            picked.append(r); seen.add(key_of(r))
+            if fam_used[fam_of(r)] >= FAMILY_PER_ROUND:
+                continue
+            picked.append(r); seen.add(key_of(r)); fam_used[fam_of(r)] += 1
         if len(picked) >= args.count:
             break
-    # 第二轮：不够就用剩下的高分簇补
+    # 第二轮：话题族放宽到 2，仍然优先零撞题
+    for cap in (2, 3):
+        if len(picked) >= args.count:
+            break
+        for r in ranked:
+            if len(picked) >= args.count:
+                break
+            if key_of(r) in seen:
+                continue
+            if cap == 2 and r["cov_sub"] != 0:
+                continue
+            if fam_used[fam_of(r)] >= cap:
+                continue
+            picked.append(r); seen.add(key_of(r)); fam_used[fam_of(r)] += 1
+    # 第三轮：兜底，保证一定凑够 count（宁可覆盖也不停摆）
     for r in ranked:
         if len(picked) >= args.count:
             break
@@ -558,7 +682,9 @@ def main():
         oe_numbers = []
         for rec in oes[: args.max_oe]:
             oe_numbers.append({
-                "oe": rec["oe"], "part_name": rec["part_name"],
+                # 去前导斜杠：产品目录里 79/1010 个 oem_refs 带 "/"，原样喂给模型
+                # 会让正文写出 "OE number /31339939"，买家一看就是错的。
+                "oe": clean_oe(rec["oe"]), "part_name": rec["part_name"],
                 "fitment": rec["fitment"][:4], "images": rec["images"][:2],
                 "oe_url": find_oe_url(rec["oe"], oe_index),
                 "origin": rec.get("origin", ""),
@@ -570,7 +696,7 @@ def main():
                 "brand": FAMILY_LABEL.get(p["family"], p["family"]),
                 "system": p["system"], "sub_category": p["sub_category"],
                 "images": p["images"][:2], "fitment": p["fitment"][:5],
-                "oem_refs": p["oem_refs"][:6], "specs": p["specs"],
+                "oem_refs": [clean_oe(x) for x in p["oem_refs"][:6]], "specs": p["specs"],
                 "moq": p["moq"], "features": p["features"],
             })
             images.extend(p["images"][:1])
