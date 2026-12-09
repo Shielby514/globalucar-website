@@ -657,6 +657,11 @@ def main():
         open(out, "w", encoding="utf-8").write(html_out)
         n += 1
     print("generated static blog pages: %d (skipped existing: %d)" % (n, skipped))
+    # [LISTING AUTO-SYNC 2026-12-09] 生成文章页后自动回写 blog.html 头部卡片。
+    # 历史缺陷：本脚本只出页+改链接+更 sitemap，从不回写列表 → 文章 200 但列表
+    # 看不到，浪费抓取与内链价值。sync_listing 幂等/保留 CRLF/最小 diff。
+    from sync_blog_listing import sync_listing
+    sync_listing()
     if only_pages or only_slug is not None:
         return
     # 覆盖 blog-post.html 为跳转 stub
