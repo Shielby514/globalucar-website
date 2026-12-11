@@ -1,9 +1,9 @@
 {
-  "total": 19393,
+  "total": 19380,
   "core": 22,
-  "blog": 176,
+  "blog": 175,
   "product": 681,
-  "oe": 18514,
+  "oe": 18502,
   "oe_chunks": 5,
   "children": [
     "https://www.global-ucars.com/sitemap-core.xml",
@@ -15,5 +15,5 @@
     "https://www.global-ucars.com/sitemap-oe-4.xml",
     "https://www.global-ucars.com/sitemap-oe-5.xml"
   ],
-  "generated_at": "2026-12-10 18:52:21"
+  "generated_at": "2026-12-10 13:44:43"
 }
