@@ -191,23 +191,23 @@ def h(oe, salt=''):
     return int(hashlib.md5((oe + salt).encode()).hexdigest(), 16)
 
 INTROS = [
-    "The part number {oe} is a factory-reference {part} used across selected {brand} models. This page gathers the cross-reference data, application list and sourcing details buyers usually need before placing a wholesale order with KingMay.",
-    "Looking for a dependable supply of {oe}? This {part} fits a range of {brand} vehicles and is stocked through our Guangzhou warehouse network. Below you will find the full fitment list, interchangeable numbers and commercial terms.",
-    "{oe} is the original-equipment reference for this {part}. Importers and repair chains source it from KingMay in mixed container loads, alongside other {system_l} components. Check the tables below to confirm vehicle coverage.",
-    "Buyers searching {oe} typically need three things fast: correct application data, a stable factory source and clear MOQ terms. This page covers all three for the {part} used on {brand} vehicles.",
-    "As a core item in our {system_l} program, {oe} covers the {part} demanded by aftermarket distributors serving {brand} platforms. Full specifications, replacement numbers and packaging options follow.",
-    "The {oe} {part} is part of KingMay's Hyundai-Kia specialty line. Distributors in the Middle East, Africa and Latin America combine it with other fast-moving {system_l} parts to reach full-container thresholds.",
-    "If your procurement list includes {oe}, this reference page summarizes everything we can confirm: vehicle applications, equivalent part numbers, quality grade and export packing for the {part}.",
-    "{brand} platforms rely on this {part} — reference {oe}. Our export team ships it worldwide with documented QC checks. Verify fitment in the table below before requesting a quotation.",
-    "This page is a complete sourcing brief for OE number {oe}: a {part} within the {system_l} category, available for wholesale export with flexible order quantities and consolidated freight.",
-    "Sourcing {oe} for your catalog? The {part} shown here matches factory references for several {brand} models, and our team supports both sample orders and volume contracts for this line.",
-    "The {oe} reference comes up regularly on {brand} repair orders. Our Guangzhou desk handles it as a standing line item — stock checks, photo confirmation and dimension reports are done before any PI is issued.",
-    "Not sure whether {oe} is the number you need? Read the prefix analysis below first: the 5-digit head of a Hyundai-Kia part number identifies the component family, which is often enough to rule out a mis-copied code before you email us.",
-    "We quote {oe} weekly. The {part} sits in the {system_l} range most distributors reorder every quarter, so packaging and stock positions are updated on a rolling basis rather than per shipment.",
-    "A word on how we list {oe}: the tables below separate what is verified (application rows, cross references) from what is advisory (ordering terms). If a row matters to your decision, ask our export desk to re-confirm it in writing.",
-    "Importers comparing suppliers on {oe} usually ask for three documents — packing photos, a dimension sheet and a material certificate. All three are on file for this {part} line; request them with your inquiry.",
-    "{oe} belongs to the {part} family in our catalog. Because the reference also appears on several {brand} variants, check the suffix characters carefully: one letter off and you are quoting a different mounting configuration.",
-    "Dealers in the Gulf and East Africa move {oe} steadily year-round. If you are building a first order, this {part} pairs well with other {system_l} references — the combined table below shows what ships together most often.",
+    "This page lists the reference data, application rows and sourcing details we hold for {oe}, a {part} reference associated with {brand}. Confirm the application row and part marking against your own vehicle before ordering; contact our export desk to verify the exact reference.",
+    "Researching {oe}? Below you will find the application rows and cross references we have on file for this {part}. Availability and commercial terms are confirmed per inquiry — send your reference and quantity to our export desk.",
+    "{oe} is an aftermarket {part} reference. Importers and repair chains can combine it with other {system_l} references in a mixed order. Check the application table below and confirm coverage with our export desk before ordering.",
+    "Buyers searching {oe} typically need three things: correct application data, a verifiable supply source and clear order terms. This page gathers what we hold for this {part} reference associated with {brand}; confirm details with our export desk.",
+    "This {system_l} reference ({oe}) is one of the {part} numbers used on {brand} platforms. Specification, replacement numbers and packing options are listed below for verification.",
+    "The {oe} {part} belongs to the Hyundai-Kia reference range. Distributors combine it with other {system_l} references where their order plan requires; ask our export desk for current terms.",
+    "If your procurement list includes {oe}, this page summarizes what we can confirm: application rows, equivalent part numbers and packing information for the {part}. Verify each field with our export desk against your requirement.",
+    "This {part} reference ({oe}) is associated with {brand} platforms. Export terms and documentation are confirmed per order. Verify the application row in the table below before requesting a quotation.",
+    "This page is a sourcing brief for reference {oe}: a {part} in the {system_l} category. Order terms, packing and freight are quoted per inquiry.",
+    "Sourcing {oe} for your catalog? This {part} reference is listed for several {brand} applications. Sample and volume terms are quoted per inquiry; confirm the exact reference before ordering.",
+    "The {oe} reference appears on {brand} repair orders. Availability, photo confirmation and dimension details are checked per inquiry and confirmed in writing before a proforma invoice is issued.",
+    "Not sure whether {oe} is the number you need? Read the prefix analysis below first: the 5-digit head of a Hyundai-Kia part number identifies the component family, which can help rule out a mis-copied code before you contact us.",
+    "We quote {oe} on inquiry. The {part} sits in the {system_l} range; packaging and availability are confirmed per order rather than assumed from this page.",
+    "A note on how we list {oe}: the tables separate what is on file (application rows, cross references) from what is indicative (ordering terms). If a row matters to your decision, ask our export desk to re-confirm it in writing.",
+    "Importers comparing suppliers on {oe} often ask for packing photos, a dimension sheet and a material certificate. Request these with your inquiry; our export desk confirms which documents are available for this {part}.",
+    "{oe} belongs to the {part} family in our catalog. Because the reference also appears on several {brand} variants, check the suffix characters carefully: one letter off can mean a different mounting configuration.",
+    "Dealers in the Gulf and East Africa source {oe} alongside other references. If you are building a first order, the combined table below shows the {system_l} references buyers commonly group with this {part}.",
 ]
 # ─────────────────────────────────────────────────────────────
 # PAA (People Also Ask) 热词问题库 ─ 2026-09-29 热词扩充版
@@ -241,7 +241,7 @@ PAA_FRAMES = [
 
     # ── 3 verify 真伪核验 ──
     ("Is OE {oe} genuine or aftermarket?",
-     "KingMay supplies OEM-grade aftermarket parts built to the {oe} factory specification: material grade, dimensional tolerance and surface finish follow the original tooling. They are not dealer-boxed genuine parts, and we quote them that way so there is no ambiguity at customs."),
+     "This is an aftermarket {part} referenced by {oe}, not a dealer-boxed genuine part. Material, tolerance and finish are confirmed per batch on request; we state the part type clearly so there is no ambiguity at customs."),
     ("How do I verify OE {oe} is the correct number?",
      "Three checks: the code printed on your old part must read {oe}; the number must fall inside the build-year range in the Applications table; and the connector, thread or bolt pattern must match the reference photo. Codes cast into the housing are the most reliable source."),
     ("What is the difference between OEM and aftermarket {part}?",
@@ -257,29 +257,29 @@ PAA_FRAMES = [
 
     # ── 5 pricing 价格热词 ──
     ("How much does OE {oe} cost wholesale?",
-     "Wholesale pricing for {oe} depends on order quantity, surface treatment and packing. Standard references are quoted ex-Guangzhou with tiered pricing from 10 pieces upward — send quantity and destination port and a quotation usually returns within one business day."),
+     "Wholesale pricing for {oe} depends on order quantity, surface treatment and packing. Send quantity and destination port to our export desk for a quotation; terms are confirmed per inquiry."),
     ("What is the bulk price for this {part}?",
-     "Bulk pricing is tiered: 10 pieces, 50 pieces and full-carton quantities each carry a different unit rate. Piece price also moves with packing format and whether your own brand is printed on the carton, so tell us the landed quantity you are planning."),
+     "Unit price depends on quantity, packing format and labeling requirements. Tell us the landed quantity you are planning and our export desk will quote accordingly."),
     ("Why does {part} pricing vary between suppliers?",
      "Four variables explain most of the spread: material grade, whether the goods are new production or clearance stock, packing format, and whether the quote is ex-works or landed. Ask for the material certificate alongside the price — that is what makes a comparison like-for-like."),
 
     # ── 6 sourcing 采购热词 ──
     ("Where can I buy OE {oe} in bulk?",
-     "KingMay Auto Parts ships {oe} wholesale from Guangzhou to importers, distributors and workshops. Order directly from this page, or send the reference to our export desk for pricing, samples and documentation."),
+     "Our export desk handles {oe} inquiries from importers, distributors and workshops. Send the reference and quantity for pricing, samples and documentation."),
     ("Who manufactures aftermarket {part} for {brand}?",
-     "Aftermarket {part} comes from tooling houses that hold the original drawings or licensed equivalents. KingMay sources from vetted factories and inspects each batch; the manufacturer name is available on request where your market requires origin documentation."),
+     "Aftermarket {part} is produced by independent manufacturers to published dimensions. We work with vetted factories and confirm batch details per order; the manufacturer name is provided on request where your market requires origin documentation."),
     ("How do I look up an OE number for a {brand} {part}?",
      "Start from the code cast or printed on the part you are removing — that is the authoritative source. If it is illegible, use the Applications table on the closest {system_l} reference and narrow by build year. Send photos and we will cross-check the number for you."),
 
     # ── 7 logistics 交易条款 ──
     ("What is the MOQ for OE {oe}?",
-     "Standard minimum order is 10 pieces per part number. Mixed orders that combine {oe} with other {system_l} references are welcome — that is how most clients fill an LCL or FCL container without over-stocking a single line."),
+     "Order quantities and mixed-reference terms are confirmed per inquiry. Send {oe} and your planned quantity to our export desk."),
     ("What is the lead time for OE {oe}?",
-     "Stock references leave Guangzhou within 7 working days. If {oe} needs a production run, allow 25-35 days depending on quantity and surface treatment. The schedule is confirmed in writing when the order is placed."),
+     "Lead time for {oe} depends on quantity, production schedule and surface treatment. Our export desk confirms the schedule in writing per order."),
     ("How is OE {oe} packed and shipped?",
      "Export packing is a neutral carton with inner protection; custom labels, barcodes and box specifications are available for volume orders. Shipments move FOB Guangzhou or Shenzhen, with CIF and DDP terms negotiable."),
-    ("Can KingMay supply samples of OE {oe}?",
-     "Yes. Sample lots of {oe} are used by QC teams to benchmark dimension, material and finish before a volume commitment. Send the reference and we will quote the sample alongside the production price."),
+    ("Can I request a sample of OE {oe}?",
+     "Sample requests are handled per inquiry. QC teams use samples to check dimension, material and finish before a volume commitment. Send the reference and quantity for a sample quotation."),
 
     # ── 8 warranty 质保与品控 ──
     ("Does OE {oe} come with a warranty?",
@@ -305,7 +305,7 @@ PAA_BUCKET_NAMES = ['fitment', 'diagnostic', 'verify', 'interchange',
                     'pricing', 'sourcing', 'logistics', 'warranty']
 PAA_PER_PAGE = 6                  # 每页 PAA 问题数(热词扩充: 4 → 6)
 PAA_SCHEMA_DATE = '2026-09-29'    # 常量而非 today(): 重跑必须字节一致
-PAA_SCHEMA_AUTHOR = 'KingMay Auto Parts'
+PAA_SCHEMA_AUTHOR = 'Guangzhou Vehicle External Trade Co., Ltd.'
 
 # 兼容老调用点
 FAQ_TEMPLATES = PAA_FRAMES
@@ -346,7 +346,7 @@ def _select_paa(oe, n=PAA_PER_PAGE):
 
 
 CTAS = [
-    "Request a wholesale quote for {oe} through our contact page — most quotations return within one business day.",
+    "Request a wholesale quote for {oe} through our contact page; our export desk replies per inquiry.",
     "Send your {oe} requirement and destination port to our export desk for a landed-cost estimate.",
     "Ask for the {oe} sample kit: photo confirmation, dimension report and material grade documentation included.",
 ]
@@ -411,11 +411,11 @@ def page_html(e, related, bucket):
     # GEO/AEO 直答块(40-60词, 可被 AI 引擎直接引用)
     if fam and fam_label:
         ans = (f"OE {oe} is a {part} reference. In the Hyundai-Kia numbering system the prefix {pfx} "
-               f"denotes the {fam_label} family, which holds {fam_count} references in KingMay's Guangzhou catalog. "
-               f"Wholesale MOQ is 10 pieces; quotes are issued within one business day.")
+               f"denotes the {fam_label} family, which holds {fam_count} references in our Guangzhou catalog. "
+               f"Order terms are confirmed per inquiry; contact our export desk for a quotation.")
     else:
-        ans = (f"OE {oe} is a {part} for {brand} vehicles, stocked and exported wholesale by KingMay Auto Parts "
-               f"(Guangzhou, China). MOQ from 10 pieces, mixed orders welcome, quotations within one business day.")
+        ans = (f"OE {oe} is a {part} reference listed for {brand} applications. Export terms are quoted by our team "
+               f"(Guangzhou, China). Order terms and lead time are confirmed per inquiry.")
     paa_picks = _select_paa_idx(oe)
     faq_sel = [PAA_FRAMES[i] for i, _ in paa_picks]
     faq_buckets = [t for _, t in paa_picks]
@@ -454,7 +454,7 @@ def page_html(e, related, bucket):
         desc = TDK.build_desc(oe, part, brand, _models)
         keywords = TDK.build_keywords(oe, part, brand)
     else:
-        title = f"OE {oe} — {part} for {brand} | Wholesale from KingMay"
+        title = f"OE {oe} — {part} for {brand} | Globalucar"
         if len(title) > 70:
             # 在 word boundary 处截断，避免 "| Wholesale from KingM" 这种断尾
             truncated = title[:70]
@@ -462,7 +462,7 @@ def page_html(e, related, bucket):
                 truncated = truncated.rsplit(' ', 1)[0]
             title = truncated
         desc = (f"OE number {oe}: {part} for {brand} vehicles. Fitment list, cross-reference numbers, "
-                f"MOQ and export terms from KingMay Auto Parts, Guangzhou.")
+                f"Order and export terms quoted by our Guangzhou export desk.")
         keywords = f"OE {oe}, {oe} part, {part}, {brand} parts, wholesale auto parts, China auto parts supplier"
     if TDK is None and len(desc) > 160:
         truncated = desc[:160]
@@ -472,7 +472,7 @@ def page_html(e, related, bucket):
 
     # 表1: 速查
     price = e.get('price') or 'Contact for wholesale pricing'
-    moq = e.get('moq') or '10 pieces (mixed orders welcome)'
+    moq = e.get('moq') or 'Confirmed per inquiry'
     # 表2: fitment
     fit_rows = e.get('fitment') or []
     # 表3: cross-ref related
@@ -483,8 +483,8 @@ def page_html(e, related, bucket):
         img_html = f'''
   <section class="oe-sec">
     <h2>Product Reference Image</h2>
-    <figure class="oe-fig">
-      <img src="../{img}" alt="OE {esc(oe)} {esc(part)} for {esc(brand)} — wholesale export from KingMay Auto Parts" loading="lazy" width="900" height="600">
+    <!-- PRESERVE-REVIEWED-OE: exact-match image reviewed --><figure class="oe-fig" data-preview-image-status="reviewed">
+      <img src="../{img}" alt="OE {esc(oe)} {esc(part)} for {esc(brand)} — reference listing" loading="lazy" width="900" height="600">
       <figcaption>Reference photo for OE {esc(oe)} — {esc(part)}. Final goods are inspected and photographed per shipment.</figcaption>
     </figure>
   </section>'''
@@ -561,15 +561,15 @@ def page_html(e, related, bucket):
         'mainEntity': {'@type': 'DefinedTerm', 'name': f'OE {oe}',
                        'description': ans,
                        'inDefinedTermSet': {'@type': 'DefinedTermSet',
-                                            'name': 'KingMay Hyundai-Kia OE Reference Library',
+                                            'name': 'Globalucar OE Reference Library',
                                             'url': f'{SITE}/oe/'}}}, ensure_ascii=False)
     schema = f'''
 <script type="application/ld+json">
 {{"@context":"https://schema.org","@type":"Product","name":"OE {esc(oe)} — {esc(part)}",
-"sku":"{esc(oe)}","brand":{{"@type":"Brand","name":"KingMay Auto Parts"}},
+"sku":"{esc(oe)}","brand":{{"@type":"Brand","name":"Guangzhou Vehicle External Trade Co., Ltd."}},
 "description":"{esc(desc)}","category":"{esc(BUCKET_TITLE.get(bucket, 'Auto Parts'))}",
-"offers":{{"@type":"Offer","priceCurrency":"USD","availability":"https://schema.org/InStock",
-"seller":{{"@type":"Organization","name":"KingMay Auto Parts (Guangzhou Globalucar)"}}}}}}
+"offers":{{"@type":"Offer","priceCurrency":"USD",
+"seller":{{"@type":"Organization","name":"Guangzhou Vehicle External Trade Co., Ltd."}}}}}}
 </script>
 <script type="application/ld+json">
 {{"@context":"https://schema.org","@type":"FAQPage","mainEntity":{faq_json}}}
@@ -598,7 +598,7 @@ def page_html(e, related, bucket):
 <meta property="og:description" content="{esc(desc)}">
 <meta property="og:type" content="product">
 <meta property="og:url" content="{url}">
-<meta property="og:site_name" content="KingMay Auto Parts">
+<meta property="og:site_name" content="Globalucar">
 {og_image_meta}
 {tw_card_meta}
 <meta name="twitter:title" content="{esc(title)}">
@@ -692,7 +692,7 @@ footer{{border-top:1px solid var(--bd);margin-top:60px;background:#070b12}}
       <div class="oe-kv"><b>System</b><span>{esc(BUCKET_TITLE.get(bucket, e.get('system') or 'Auto Parts'))}</span></div>
       <div class="oe-kv"><b>Wholesale Price</b><span>{esc(price)}</span></div>
       <div class="oe-kv"><b>MOQ</b><span>{esc(moq)}</span></div>
-      <div class="oe-kv"><b>Availability</b><span>In stock — Guangzhou</span></div>
+      <div class="oe-kv"><b>Availability</b><span>Confirmed per inquiry</span></div>
       <div class="oe-kv"><b>KingMay No.</b><span>{esc(e.get('kingmay_no') or 'On request')}</span></div>
     </div>
   </section>
@@ -721,7 +721,7 @@ footer{{border-top:1px solid var(--bd);margin-top:60px;background:#070b12}}
       <thead><tr><th>Item</th><th>Detail</th></tr></thead>
       <tbody>
         <tr><td>Export packing</td><td>Neutral carton, inner foam protection; custom labels on request</td></tr>
-        <tr><td>Lead time</td><td>7 working days (stock) · 25-35 days (production run)</td></tr>
+        <tr><td>Lead time</td><td>Confirmed per inquiry</td></tr>
         <tr><td>Shipping terms</td><td>FOB Guangzhou / Shenzhen; CIF &amp; DDP negotiable</td></tr>
         <tr><td>Payment</td><td>T/T, LC at sight for contracts; sample orders by T/T</td></tr>
         <tr><td>QC documentation</td><td>Packing list + photo report + dimension check per shipment</td></tr>
@@ -744,16 +744,16 @@ footer{{border-top:1px solid var(--bd);margin-top:60px;background:#070b12}}
   </section>
 
   <div class="cta">
-    <div><h3>Get a quote on OE {esc(oe)}</h3><p>Send quantity + destination port. Quotations typically return within one business day.</p></div>
+    <div><h3>Get a quote on OE {esc(oe)}</h3><p>Send quantity + destination port; our export desk quotes per inquiry.</p></div>
     <a class="btn" href="../contact.html">Request Quotation</a>
   </div>
 </div>
 <footer><div class="f-in">
-  <div><h4>KingMay Auto Parts</h4>Guangzhou Globalucar Vehicle Trading Co., Ltd.<br>OEM-grade parts export since 2013.<br>30,000+ SKUs · 50+ brands.</div>
+  <div><h4>Globalucar</h4>Guangzhou Vehicle External Trade Co., Ltd.<br>Auto parts export since 2013.<br>30,000+ SKUs · 50+ brands.</div>
   <div><h4>Quick Links</h4><a href="../products.html">All Products</a><a href="../parts-finder.html">Parts Finder</a><a href="../kingmay.html">Kingmay Parts</a><a href="../blog.html">Blog</a></div>
   <div><h4>OE Reference</h4><a href="index.html">OE Number Hub</a><a href="engine.html">Engine &amp; Fuel</a><a href="suspension-steering.html">Suspension &amp; Steering</a><a href="electrical.html">Electrical &amp; Sensors</a></div>
   <div><h4>Contact</h4>Miss UU (Auto Parts)<br><a href="mailto:ku@kingmay-autoparts.com">ku@kingmay-autoparts.com</a><br>+86 133 0240 8528</div>
-</div><div class="f-bot">&copy; 2013-2026 Guangzhou Globalucar Vehicle Trading Co., Ltd. All rights reserved.</div></footer>
+</div><div class="f-bot">&copy; 2013-2026 Guangzhou Vehicle External Trade Co., Ltd. All rights reserved.</div></footer>
 </body>
 </html>'''
 
@@ -766,8 +766,8 @@ def hub_html(buckets):
 <html lang="en">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>OE Number Reference Hub — {total}+ Verified Part Numbers | KingMay</title>
-<meta name="description" content="Search {total}+ verified OE numbers for Hyundai, Kia and other makes. Fitment data, cross references and wholesale sourcing from KingMay Auto Parts, Guangzhou.">
+<title>OE Number Reference Hub — {total}+ Part References | Globalucar</title>
+<meta name="description" content="Search {total}+ OE references for Hyundai, Kia and other makes. Application rows, cross references and sourcing inquiries from Guangzhou.">
 <link rel="canonical" href="{SITE}/oe/">
 <style>
 *{{box-sizing:border-box;margin:0;padding:0}}
@@ -783,7 +783,7 @@ h1{{font-size:30px;margin-bottom:10px}}h1 span{{color:#f59e0b}}
 </head>
 <body><div class="wrap">
 <h1>OE Number Reference Hub — <span>{total}+ references</span></h1>
-<p class="lead">Verified OE part numbers with fitment notes, cross references and export terms. KingMay specialises in Hyundai-Kia parts and sources other makes through its verified multi-brand supplier network. Browse by system, or search an OE number directly from the <a href="../oem-parts-lookup.html" style="color:#f59e0b">OE lookup tool</a>.</p>
+<p class="lead">OE part references with application rows, cross references and export terms. Our focus is Hyundai-Kia parts, with references for other makes sourced through our supplier network. Browse by system, or search an OE number from the <a href="../oem-parts-lookup.html" style="color:#f59e0b">OE lookup tool</a>.</p>
 <div class="grid">
 {links}
 </div>
@@ -797,8 +797,8 @@ def bucket_html(b, items):
 <html lang="en">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>{esc(BUCKET_TITLE[b])} OE Numbers — {len(items)} References | KingMay Auto Parts</title>
-<meta name="description" content="Browse {len(items)} OE part numbers for {esc(BUCKET_TITLE[b].lower())}. Hyundai-Kia wholesale sourcing with fitment data from KingMay Auto Parts.">
+<title>{esc(BUCKET_TITLE[b])} OE Numbers — {len(items)} References | Globalucar</title>
+<meta name="description" content="Browse {len(items)} OE references for {esc(BUCKET_TITLE[b].lower())}. Hyundai-Kia sourcing references and application rows.">
 <link rel="canonical" href="{SITE}/oe/{b}.html">
 <style>
 *{{box-sizing:border-box;margin:0;padding:0}}
@@ -814,7 +814,7 @@ td{{padding:9px 14px;border-top:1px solid #2a3550}}
 </head>
 <body><div class="wrap">
 <h1>{esc(BUCKET_TITLE[b])} — {len(items)} OE References</h1>
-<p class="lead">OE references in this category, each with a dedicated sourcing page. KingMay specialises in Hyundai-Kia parts and sources other brands through its verified multi-brand supplier network. <a href="index.html">All categories</a>.</p>
+<p class="lead">OE references in this category, each with a dedicated sourcing page. Our focus is Hyundai-Kia parts, with references for other makes sourced through our supplier network. <a href="index.html">All categories</a>.</p>
 <div class="tblw"><table><thead><tr><th>OE Number</th><th>Component</th><th>Brand</th></tr></thead>
 <tbody>
 {rows}
