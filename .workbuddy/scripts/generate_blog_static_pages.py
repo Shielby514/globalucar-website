@@ -225,13 +225,18 @@ def build_skeleton():
         skel = skel.replace('</head>',
                             '  <link rel="stylesheet" href="/styles.css" />\n</head>', 1)
 
-    # 6. [E-E-A-T BYLINE 2026-11-24] 具名作者署名（幂等）
-    #    Google E-E-A-T：可见 byline + Person schema（姓名+资质）。
-    #    骨架里的 "✍️ Globalucar Editorial" 是无资质的编辑部落款，替换为具名作者。
-    AUTHOR_BYLINE = 'Author: Shirley | Senior Autoparts Procurement Specialist'
-    if AUTHOR_BYLINE not in skel:
-        skel = skel.replace('✍️ Globalucar Editorial',
-                            '✍️ ' + AUTHOR_BYLINE)
+    # 6. [E-E-A-T BYLINE + PAGE PATH 2026-12-23] 具名作者署名 + 页面路径面包屑（幂等）
+    #    可见 byline 与 Article.author 必须一致；面包屑末级显示 slug（页面路径），
+    #    与 BreadcrumbList 第 3 项 name 一致；移除与 Updated 重复的日历日期项。
+    AUTHOR_BYLINE = 'By Author: Shirley | Senior Autoparts Procurement Specialist'
+    if 'id="bp-byline"' not in skel:
+        skel = skel.replace('<span>✍️ Globalucar Editorial</span>',
+                            '<span id="bp-byline">%s</span>' % AUTHOR_BYLINE)
+        skel = skel.replace('        <span>📅 <span id="bp-date">March 24, 2026</span></span>\n', '')
+        skel = skel.replace('<div class="bp-breadcrumb">',
+                            '<div class="bp-breadcrumb" aria-label="Breadcrumb">', 1)
+        skel = skel.replace('<span id="bp-breadcrumb-title">Article</span>',
+                            '<span id="bp-breadcrumb-title" aria-current="page">Article</span>', 1)
     return skel
 
 SKELETON = build_skeleton()
@@ -361,28 +366,31 @@ def related_products(p):
 
 # ── 单页渲染 ─────────────────────────────────────────
 def ensure_toc(p):
-    """返回 (toc_list, content)：无 toc 字段的文章从 h2 自建（并给 h2 注入 id）"""
+    """返回 (toc_list, content)：无 toc 字段的文章从 h2 自建（并给 h2 注入 id）。
+
+    [BUGFIX 2026-12-23] 旧实现先缓存所有 h2 的 match（基于原始 content），
+    循环内每插入一个 id 就改变 content 长度，却仍用旧 match 的 start()/end()
+    切片 → 第二次起把标签从中间切断，线上出现 `...defensible late<h2 ...`
+    和 `</figcap<h2 ...` 这类正文破损。改为一次性 re.sub（位置无关）。
+    """
     content = p.get("content") or ""
     toc = p.get("toc")
     if toc:
         return toc, content
-    hs = list(re.finditer(r"<h2([^>]*)>(.*?)</h2>", content, re.S))
-    if not hs:
+    if not re.search(r"<h2", content):
         return [], content
-    out, last = [], 0
-    for i, m in enumerate(hs, 1):
+    out = []
+    counter = [0]
+
+    def inject_id(m):
+        counter[0] += 1
         attrs, inner = m.group(1), m.group(2)
-        sid = "s%d" % i
-        idm = re.search(r'id="([^"]+)"', attrs)
-        if idm:
-            sid = idm.group(1)
-        else:
-            attrs = attrs + ' id="%s"' % sid
-        new_tag = "<h2%s>%s</h2>" % (attrs, inner)
-        content = content[:m.start()] + new_tag + content[m.end():]
+        if not re.search(r'id="([^"]+)"', attrs):
+            attrs += ' id="s%d"' % counter[0]
         out.append(strip_tags(inner)[:90])
-        # 重扫（位置已变）
-        hs = list(re.finditer(r"<h2([^>]*)>(.*?)</h2>", content, re.S))
+        return "<h2%s>%s</h2>" % (attrs, inner)
+
+    content = re.sub(r"<h2([^>]*)>(.*?)</h2>", inject_id, content, flags=re.S)
     return out, content
 
 def extract_faq(content):
@@ -454,16 +462,17 @@ def render_post(p):
         "author": {"@type": "Person", "name": "Shirley", "jobTitle": "Senior Autoparts Procurement Specialist"},
         "publisher": {"@type": "Organization", "name": "Guangzhou Vehicle External Trade Co., Ltd.",
                       "logo": {"@type": "ImageObject", "url": SITE + "/assets/VEHICLE-logo.jpg"}},
+        "articleSection": p.get("category") or "Industry Insights",
         "mainEntityOfPage": {"@type": "WebPage", "@id": url},
     }
     h = h.replace('<script type="application/ld+json" id="schema-article">{}</script>',
                   '<script type="application/ld+json" id="schema-article">%s</script>' % json.dumps(article_ld, ensure_ascii=False), 1)
 
-    # Breadcrumb JSON-LD（head 内静态追加）
+    # Breadcrumb JSON-LD（head 内静态追加）：末级 name 与可见面包屑一致，都是页面路径 slug
     bc = {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
         {"@type": "ListItem", "position": 1, "name": "Home", "item": SITE + "/"},
         {"@type": "ListItem", "position": 2, "name": "Blog", "item": SITE + "/blog.html"},
-        {"@type": "ListItem", "position": 3, "name": title[:95], "item": url},
+        {"@type": "ListItem", "position": 3, "name": slug, "item": url},
     ]}
     h = h.replace("</head>",
                   '<script type="application/ld+json">%s</script>\n</head>' % json.dumps(bc, ensure_ascii=False), 1)
@@ -482,11 +491,14 @@ def render_post(p):
                       '<script type="application/ld+json">%s</script>\n</head>'
                       % json.dumps(faq_ld, ensure_ascii=False), 1)
 
-    # body 骨架占位
-    h = set_tag_text(h, "bp-breadcrumb-title", esc(title[:40] + "…"))
-    h = set_tag_text(h, "bp-cat-label", esc(p.get("category") or "Industry Insights"))
+    # body 骨架占位：末级面包屑 = 页面路径 slug；署名行 = By Author + 资质 + 栏目 + Updated
+    category = p.get("category") or "Industry Insights"
+    h = set_tag_text(h, "bp-breadcrumb-title", esc(slug))
+    h = set_tag_text(h, "bp-cat-label", esc(category))
     h = set_tag_text(h, "bp-main-title", esc(title))
-    h = set_tag_text(h, "bp-date", esc(p.get("date") or ""))
+    h = set_tag_text(h, "bp-byline", esc(
+        "By Author: Shirley | Senior Autoparts Procurement Specialist · %s · Updated %s"
+        % (category, date_iso)))
     h = set_tag_text(h, "bp-readtime", esc(readtime))
 
     # featured image
